@@ -1,0 +1,7 @@
+ultralytics
+streamlit
+pandas
+matplotlib
+seaborn
+pillow
+albumentations

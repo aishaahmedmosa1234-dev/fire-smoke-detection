@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+datasets/
+runs/
+*.zip
+*.mp4
+*.avi
+.ipynb_checkpoints/
