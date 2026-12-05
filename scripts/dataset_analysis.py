@@ -9,7 +9,7 @@ DATA_DIR = ROOT / "datasets" / "data"
 FIG_DIR = ROOT / "report" / "figures"
 SPLITS = ["train", "val", "test"]
 
-CLASS_NAMES = {0: "class_0", 1: "class_1"}
+CLASS_NAMES = {0: "smoke", 1: "fire"}
 
 
 def read_labels(label_file):
@@ -84,7 +84,7 @@ def main():
     small = boxes.groupby("class_name")["area"].apply(lambda s: (s < 0.01).mean() * 100)
     print("\n=== Share of small boxes (< 1% of image area), % ===")
     print(small.round(1))
-    
+
     images.to_csv(FIG_DIR / "image_summary.csv", index=False)
 
     pd.crosstab(images["category"], images["split"]).plot(kind="bar")
