@@ -1,0 +1,12 @@
+# Subset of D-Fire for quick experiments (created by scripts/create_subset.py)
+# Run all commands from the project root.
+
+path: datasets
+train: subset/train/images
+val: subset/val/images
+test: data/test/images
+
+nc: 2
+names:
+  0: smoke
+  1: fire

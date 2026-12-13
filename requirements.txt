@@ -1,10 +1,10 @@
 ultralytics==8.4.236
-albumentations==2.0.8
+streamlit==1.68.0
+pandas==3.1.2
 matplotlib==3.11.2
+seaborn==0.13.2
 pillow==13.0.0
+albumentations==2.0.8
+tqdm
 numpy==2.5.5
 opencv-python==5.1.0.95
-
-streamlit
-pandas
-seaborn
