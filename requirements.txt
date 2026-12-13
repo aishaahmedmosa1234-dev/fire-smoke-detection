@@ -1,7 +1,10 @@
-ultralytics
+ultralytics==8.4.236
+albumentations==2.0.8
+matplotlib==3.11.2
+pillow==13.0.0
+numpy==2.5.5
+opencv-python==5.1.0.95
+
 streamlit
 pandas
-matplotlib
 seaborn
-pillow
-albumentations

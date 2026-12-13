@@ -1,11 +1,12 @@
-# data.yaml
-# D-Fire dataset configuration for YOLOv8 (Ultralytics).
-# Run all commands from the project root.
 
-path: datasets/data   # dataset root (relative to the project root)
-train: train/images   # relative to 'path'
-val: val/images
-test: test/images
+path: datasets
+
+train:
+  - clean/train/images
+  - augmented/train/images
+
+val: clean/val/images
+test: clean/test/images
 
 nc: 2
 names:

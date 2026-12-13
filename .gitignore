@@ -223,8 +223,11 @@ __marimo__/
 .streamlit/secrets.toml
 
 datasets/
+datasets_colab/
+colab_data/
 runs/
 *.zip
 *.mp4
 *.avi
 .ipynb_checkpoints/
+/colab_data/
