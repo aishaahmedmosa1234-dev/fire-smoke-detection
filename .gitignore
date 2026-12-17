@@ -231,3 +231,14 @@ runs/
 *.avi
 .ipynb_checkpoints/
 /colab_data/
+# Dataset files - do not upload to GitHub
+/data/train/
+/data/val/
+/data/test/
+
+# Local editor settings
+.vscode/
+
+# Python cache
+__pycache__/
+*.pyc

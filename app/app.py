@@ -2,10 +2,15 @@
 import streamlit as st
 from PIL import Image
 from pathlib import Path
-from ultralytics import YOLO
 import subprocess
 import sys
 import pandas as pd
+
+from inference import load_model, predict
+from detection_utils import (
+    extract_detections,
+    get_detection_summary
+)
 
 
 # ==================================================
@@ -14,11 +19,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 
-MODEL_PATH = ROOT / "models" / "baseline_best.pt"
-
-VALIDATION_SCRIPT = (
-    ROOT / "scripts" / "dataset_validation.py"
-)
+VALIDATION_SCRIPT = ROOT / "scripts" / "dataset_validation.py"
 
 FIGURES_DIR = ROOT / "report" / "figures"
 
@@ -71,22 +72,7 @@ div.stButton > button {
 
 
 # ==================================================
-# 4. LOAD YOLO MODEL
-# ==================================================
-
-@st.cache_resource
-def load_model():
-
-    if not MODEL_PATH.exists():
-        raise FileNotFoundError(
-            f"Model not found: {MODEL_PATH}"
-        )
-
-    return YOLO(str(MODEL_PATH))
-
-
-# ==================================================
-# 5. SIDEBAR
+# 4. SIDEBAR
 # ==================================================
 
 st.sidebar.title("🔥 Fire Detection")
@@ -96,7 +82,6 @@ st.sidebar.markdown("---")
 st.sidebar.subheader("Project Information")
 
 st.sidebar.write("Deep Learning Project")
-
 st.sidebar.write("Fire & Smoke Detection")
 
 st.sidebar.markdown("---")
@@ -108,7 +93,7 @@ st.sidebar.info(
 
 
 # ==================================================
-# 6. MAIN HEADER
+# 5. MAIN HEADER
 # ==================================================
 
 st.markdown(
@@ -129,7 +114,7 @@ st.divider()
 
 
 # ==================================================
-# 7. NAVIGATION
+# 6. NAVIGATION
 # ==================================================
 
 st.sidebar.subheader("Navigation")
@@ -144,7 +129,7 @@ page = st.sidebar.radio(
 
 
 # ==================================================
-# 8. FIRE & SMOKE DETECTION
+# 7. FIRE & SMOKE DETECTION
 # ==================================================
 
 if page == "Fire & Smoke Detection":
@@ -166,7 +151,6 @@ if page == "Fire & Smoke Detection":
         col1, col2 = st.columns(2)
 
         with col1:
-
             st.subheader("Original Image")
 
             st.image(
@@ -176,27 +160,23 @@ if page == "Fire & Smoke Detection":
             )
 
         with col2:
-
             st.subheader("Detection Result")
 
             if st.button("🔥 Detect Fire & Smoke"):
 
                 try:
-
                     with st.spinner(
                         "Loading model and detecting..."
                     ):
 
                         model = load_model()
 
-                        results = model.predict(
-                            source=image,
+                        result = predict(
+                            model,
+                            image,
                             conf=0.25,
-                            iou=0.45,
-                            verbose=False
+                            iou=0.45
                         )
-
-                        result = results[0]
 
                         annotated_image = (
                             result.plot()[..., ::-1]
@@ -216,56 +196,29 @@ if page == "Fire & Smoke Detection":
 
                     st.header("📊 Detection Information")
 
-                    boxes = result.boxes
+                    detections = extract_detections(result)
 
-                    if boxes is not None and len(boxes) > 0:
+                    if detections:
 
-                        names = result.names
-
-                        detections = []
-
-                        for box in boxes:
-
-                            class_id = int(box.cls.item())
-
-                            confidence = float(
-                                box.conf.item()
-                            )
-
-                            class_name = names[class_id]
-
-                            detections.append({
-                                "Class": class_name,
-                                "Confidence": round(
-                                    confidence * 100, 2
-                                )
-                            })
-
-                        detected_classes = sorted({
-                            item["Class"]
-                            for item in detections
-                        })
-
-                        highest_confidence = max(
-                            item["Confidence"]
-                            for item in detections
+                        summary = get_detection_summary(
+                            detections
                         )
 
                         col1, col2, col3 = st.columns(3)
 
                         col1.metric(
                             "Detected Objects",
-                            len(detections)
+                            summary["total"]
                         )
 
                         col2.metric(
                             "Detected Classes",
-                            ", ".join(detected_classes)
+                            ", ".join(summary["classes"])
                         )
 
                         col3.metric(
                             "Highest Confidence",
-                            f"{highest_confidence:.2f}%"
+                            f'{summary["highest_confidence"]:.2f}%'
                         )
 
                         st.subheader("Detection Details")
@@ -276,26 +229,23 @@ if page == "Fire & Smoke Detection":
                         )
 
                     else:
-
                         st.info(
                             "No fire or smoke objects detected."
                         )
 
                 except Exception as error:
-
                     st.error(
                         f"Detection error: {error}"
                     )
 
     else:
-
         st.info(
             "Please upload an image to start detection."
         )
 
 
 # ==================================================
-# 9. DATASET VALIDATION
+# 8. DATASET VALIDATION
 # ==================================================
 
 elif page == "Dataset Validation":
@@ -329,7 +279,6 @@ elif page == "Dataset Validation":
         else:
 
             try:
-
                 with st.spinner(
                     "Validating dataset... Please wait."
                 ):
@@ -354,14 +303,12 @@ elif page == "Dataset Validation":
                     st.subheader("Validation Report")
 
                     if process.stdout:
-
                         st.code(
                             process.stdout,
                             language="text"
                         )
 
                     if process.stderr:
-
                         st.warning(
                             "Additional messages:"
                         )
@@ -380,13 +327,11 @@ elif page == "Dataset Validation":
                     st.subheader("📋 Validation Reports")
 
                     issues_file = (
-                        FIGURES_DIR /
-                        "validation_issues.csv"
+                        FIGURES_DIR / "validation_issues.csv"
                     )
 
                     duplicates_file = (
-                        FIGURES_DIR /
-                        "duplicate_images.csv"
+                        FIGURES_DIR / "duplicate_images.csv"
                     )
 
                     if issues_file.exists():
@@ -402,10 +347,7 @@ elif page == "Dataset Validation":
                             use_container_width=True
                         )
 
-                        with open(
-                            issues_file, "rb"
-                        ) as file:
-
+                        with open(issues_file, "rb") as file:
                             st.download_button(
                                 "Download Validation Issues",
                                 data=file,
@@ -426,10 +368,7 @@ elif page == "Dataset Validation":
                             use_container_width=True
                         )
 
-                        with open(
-                            duplicates_file, "rb"
-                        ) as file:
-
+                        with open(duplicates_file, "rb") as file:
                             st.download_button(
                                 "Download Duplicate Report",
                                 data=file,
@@ -453,7 +392,6 @@ elif page == "Dataset Validation":
                         )
 
                         if figure.exists():
-
                             st.image(
                                 str(figure),
                                 caption=f"Class {cls} Samples",
@@ -461,7 +399,6 @@ elif page == "Dataset Validation":
                             )
 
                 else:
-
                     st.error(
                         "Dataset validation failed."
                     )
@@ -472,24 +409,21 @@ elif page == "Dataset Validation":
                     )
 
                     if process.stdout:
-
                         st.text(process.stdout)
 
             except subprocess.TimeoutExpired:
-
                 st.error(
                     "Dataset validation took too long."
                 )
 
             except Exception as error:
-
                 st.error(
                     f"Validation error: {error}"
                 )
 
 
 # ==================================================
-# 10. FOOTER
+# 9. FOOTER
 # ==================================================
 
 st.divider()
