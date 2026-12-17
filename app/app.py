@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import pandas as pd
+import io
 
 from inference import load_model, predict
 from detection_utils import (
@@ -20,7 +21,6 @@ from detection_utils import (
 ROOT = Path(__file__).resolve().parents[1]
 
 VALIDATION_SCRIPT = ROOT / "scripts" / "dataset_validation.py"
-
 FIGURES_DIR = ROOT / "report" / "figures"
 
 
@@ -36,7 +36,29 @@ st.set_page_config(
 
 
 # ==================================================
-# 3. CUSTOM CSS
+# 3. SESSION STATE
+# ==================================================
+
+# Keep detection results when navigating between pages.
+
+if "original_image" not in st.session_state:
+    st.session_state.original_image = None
+
+if "uploaded_image_bytes" not in st.session_state:
+    st.session_state.uploaded_image_bytes = None
+
+if "annotated_image" not in st.session_state:
+    st.session_state.annotated_image = None
+
+if "detections" not in st.session_state:
+    st.session_state.detections = []
+
+if "detection_completed" not in st.session_state:
+    st.session_state.detection_completed = False
+
+
+# ==================================================
+# 4. CUSTOM CSS
 # ==================================================
 
 st.markdown("""
@@ -72,7 +94,7 @@ div.stButton > button {
 
 
 # ==================================================
-# 4. SIDEBAR
+# 5. SIDEBAR
 # ==================================================
 
 st.sidebar.title("🔥 Fire Detection")
@@ -93,7 +115,7 @@ st.sidebar.info(
 
 
 # ==================================================
-# 5. MAIN HEADER
+# 6. MAIN HEADER
 # ==================================================
 
 st.markdown(
@@ -114,7 +136,7 @@ st.divider()
 
 
 # ==================================================
-# 6. NAVIGATION
+# 7. NAVIGATION
 # ==================================================
 
 st.sidebar.subheader("Navigation")
@@ -129,7 +151,7 @@ page = st.sidebar.radio(
 
 
 # ==================================================
-# 7. FIRE & SMOKE DETECTION
+# 8. FIRE & SMOKE DETECTION
 # ==================================================
 
 if page == "Fire & Smoke Detection":
@@ -142,11 +164,27 @@ if page == "Fire & Smoke Detection":
         key="image_uploader"
     )
 
+    # Check whether the user uploaded a new image.
     if uploaded_file is not None:
 
-        image = Image.open(uploaded_file).convert("RGB")
+        image_bytes = uploaded_file.getvalue()
 
-        st.success("Image uploaded successfully!")
+        if image_bytes != st.session_state.uploaded_image_bytes:
+
+            image = Image.open(
+                io.BytesIO(image_bytes)
+            ).convert("RGB")
+
+            st.session_state.original_image = image
+            st.session_state.uploaded_image_bytes = image_bytes
+
+            # Clear old detection results for the new image.
+            st.session_state.annotated_image = None
+            st.session_state.detections = []
+            st.session_state.detection_completed = False
+
+    # Display the current or previously saved image.
+    if st.session_state.original_image is not None:
 
         col1, col2 = st.columns(2)
 
@@ -154,7 +192,7 @@ if page == "Fire & Smoke Detection":
             st.subheader("Original Image")
 
             st.image(
-                image,
+                st.session_state.original_image,
                 caption="Original Image",
                 use_container_width=True
             )
@@ -173,70 +211,86 @@ if page == "Fire & Smoke Detection":
 
                         result = predict(
                             model,
-                            image,
+                            st.session_state.original_image,
                             conf=0.25,
                             iou=0.45
                         )
 
-                        annotated_image = (
+                        # Save results in session state.
+                        st.session_state.annotated_image = (
                             result.plot()[..., ::-1]
                         )
 
-                    st.image(
-                        annotated_image,
-                        caption="Detection Result",
-                        use_container_width=True
-                    )
-
-                    # ----------------------------------
-                    # DETECTION INFORMATION
-                    # ----------------------------------
-
-                    st.divider()
-
-                    st.header("📊 Detection Information")
-
-                    detections = extract_detections(result)
-
-                    if detections:
-
-                        summary = get_detection_summary(
-                            detections
+                        st.session_state.detections = (
+                            extract_detections(result)
                         )
 
-                        col1, col2, col3 = st.columns(3)
-
-                        col1.metric(
-                            "Detected Objects",
-                            summary["total"]
-                        )
-
-                        col2.metric(
-                            "Detected Classes",
-                            ", ".join(summary["classes"])
-                        )
-
-                        col3.metric(
-                            "Highest Confidence",
-                            f'{summary["highest_confidence"]:.2f}%'
-                        )
-
-                        st.subheader("Detection Details")
-
-                        st.dataframe(
-                            pd.DataFrame(detections),
-                            use_container_width=True
-                        )
-
-                    else:
-                        st.info(
-                            "No fire or smoke objects detected."
-                        )
+                        st.session_state.detection_completed = True
 
                 except Exception as error:
-                    st.error(
-                        f"Detection error: {error}"
-                    )
+                    st.error(f"Detection error: {error}")
+
+            # Display saved detection result.
+            if st.session_state.annotated_image is not None:
+
+                st.image(
+                    st.session_state.annotated_image,
+                    caption="Detection Result",
+                    use_container_width=True
+                )
+
+        # Display saved detection information.
+        if st.session_state.detection_completed:
+
+            st.divider()
+
+            st.header("📊 Detection Information")
+
+            detections = st.session_state.detections
+
+            if detections:
+
+                summary = get_detection_summary(detections)
+
+                col1, col2, col3 = st.columns(3)
+
+                col1.metric(
+                    "Detected Objects",
+                    summary["total"]
+                )
+
+                col2.metric(
+                    "Detected Classes",
+                    ", ".join(summary["classes"])
+                )
+
+                col3.metric(
+                    "Highest Confidence",
+                    f'{summary["highest_confidence"]:.2f}%'
+                )
+
+                st.subheader("Detection Details")
+
+                st.dataframe(
+                    pd.DataFrame(detections),
+                    use_container_width=True
+                )
+
+            else:
+                st.info(
+                    "No fire or smoke objects detected."
+                )
+
+        # Option to clear the saved image and results.
+        if st.button("🗑️ Clear Image and Results"):
+
+            st.session_state.original_image = None
+            st.session_state.uploaded_image_bytes = None
+            st.session_state.annotated_image = None
+            st.session_state.detections = []
+            st.session_state.detection_completed = False
+
+            st.rerun()
 
     else:
         st.info(
@@ -245,7 +299,7 @@ if page == "Fire & Smoke Detection":
 
 
 # ==================================================
-# 8. DATASET VALIDATION
+# 9. DATASET VALIDATION
 # ==================================================
 
 elif page == "Dataset Validation":
@@ -318,9 +372,7 @@ elif page == "Dataset Validation":
                             language="text"
                         )
 
-                    # ----------------------------------
                     # DISPLAY CSV REPORTS
-                    # ----------------------------------
 
                     st.divider()
 
@@ -376,9 +428,7 @@ elif page == "Dataset Validation":
                                 mime="text/csv"
                             )
 
-                    # ----------------------------------
                     # DISPLAY GENERATED FIGURES
-                    # ----------------------------------
 
                     st.divider()
 
@@ -423,7 +473,7 @@ elif page == "Dataset Validation":
 
 
 # ==================================================
-# 9. FOOTER
+# 10. FOOTER
 # ==================================================
 
 st.divider()
