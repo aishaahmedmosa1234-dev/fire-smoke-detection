@@ -10,7 +10,7 @@ The baseline (Task 3) trained **YOLOv8n**, the smallest YOLOv8 variant. The goal
 |---|---|---|
 | Model | `yolov8n.pt` | `yolov8s.pt` |
 | Pretrained weights | Yes | Yes |
-| Epochs | 50 | up to 50 |
+| Epochs | 50 | 50 (stopped early at epoch 46) |
 | Early stopping patience | 15 | 15 |
 | Batch size | 8 | 8 |
 | Image size | 640 | 640 |
@@ -34,7 +34,7 @@ The baseline (Task 3) trained **YOLOv8n**, the smallest YOLOv8 variant. The goal
 - `models/exp_yolov8s_best.pt`: best YOLOv8s weights.
 - `report/figures/exp_yolov8s/`: `results.csv`, training curves, confusion matrices, PR and F1 curves, `args.yaml`, and sample predictions.
 
-**Note on the training run:** the Colab session disconnected around epoch 41 because of GPU usage limits. Training was resumed from the saved `last.pt` checkpoint with `resume=True`, so the optimizer state and the epoch counter continued from where they stopped.
+**Note on the training run:** the Colab session disconnected around epoch 41 because of GPU usage limits. Training was resumed from the saved `last.pt` checkpoint with `resume=True`, so the optimizer state and the epoch counter continued from where they stopped. Training stopped early at epoch 46 because validation performance did not improve for 15 consecutive epochs (patience 15). The saved best.pt is the best epoch reached before stopping.
 
 ## 3. Results on the test set (4,306 images)
 
