@@ -231,3 +231,5 @@ runs/
 *.avi
 .ipynb_checkpoints/
 /colab_data/
+# Downloaded dataset archive
+archive/
