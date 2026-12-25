@@ -74,3 +74,39 @@ def list_images(source) -> list:
     if source.is_dir():
         return sorted(p for p in source.iterdir() if p.suffix.lower() in IMAGE_EXTS)
     return [source]
+
+
+def extract_detections(result) -> list:
+    """
+    Return detections in the agreed format:
+    [{"class": "fire", "confidence": 0.87, "box": [x1, y1, x2, y2]}]
+
+    Accepts the output of predict() (the tuple annotated_image, detections),
+    a plain detections list, or a raw Ultralytics result.
+    """
+    if isinstance(result, tuple) and len(result) == 2:
+        return list(result[1])
+    if isinstance(result, list):
+        return result
+    if hasattr(result, "boxes") and hasattr(result, "names"):
+        return parse_detections(result, result.names)
+    raise TypeError(f"Unsupported result type: {type(result)}")
+
+
+def get_detection_summary(detections: list) -> dict:
+    """
+    Summary used by the UI (app.py):
+      total              : number of detected objects
+      classes            : sorted list of unique class names found
+      highest_confidence : highest confidence as a percentage (0-100)
+    """
+    if not detections:
+        return {"total": 0, "classes": [], "highest_confidence": 0.0}
+
+    classes = sorted({d["class"] for d in detections})
+    highest = max(d["confidence"] for d in detections) * 100
+    return {
+        "total": len(detections),
+        "classes": classes,
+        "highest_confidence": round(highest, 2),
+    }
