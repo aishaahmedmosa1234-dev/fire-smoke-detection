@@ -242,3 +242,6 @@ runs/
 # Python cache
 __pycache__/
 *.pyc
+
+# Downloaded dataset archive
+archive/

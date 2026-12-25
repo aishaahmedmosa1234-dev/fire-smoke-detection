@@ -1,0 +1,17 @@
+﻿Model,Condition,Class,TP,FP,FN,Precision,Recall
+YOLOv8n,original,smoke,1780,438,531,0.8025,0.7702
+YOLOv8n,original,fire,1929,934,949,0.6738,0.6703
+YOLOv8n,low_lighting,smoke,1713,428,598,0.8001,0.7412
+YOLOv8n,low_lighting,fire,1840,721,1038,0.7185,0.6393
+YOLOv8n,blur,smoke,1763,450,548,0.7967,0.7629
+YOLOv8n,blur,fire,1916,859,962,0.6905,0.6657
+YOLOv8n,fog,smoke,1726,411,585,0.8077,0.7469
+YOLOv8n,fog,fire,1889,902,989,0.6768,0.6564
+YOLOv8s,original,smoke,1830,501,481,0.7851,0.7919
+YOLOv8s,original,fire,2000,989,878,0.6691,0.6949
+YOLOv8s,low_lighting,smoke,1793,439,518,0.8033,0.7759
+YOLOv8s,low_lighting,fire,1938,808,940,0.7058,0.6734
+YOLOv8s,blur,smoke,1800,471,511,0.7926,0.7789
+YOLOv8s,blur,fire,1960,877,918,0.6909,0.681
+YOLOv8s,fog,smoke,1771,469,540,0.7906,0.7663
+YOLOv8s,fog,fire,1981,937,897,0.6789,0.6883
