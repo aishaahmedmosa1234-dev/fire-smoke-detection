@@ -7,15 +7,23 @@ import sys
 import pandas as pd
 import io
 
-from inference import load_model, predict
-from detection_utils import (
-    extract_detections,
-    get_detection_summary
-)
+# ==================================================
+# 1. IMPORTS
+# ==================================================
+
+# Support running Streamlit from the project root.
+try:
+    from app.inference import load_model, predict
+    from app.detection_utils import summarize_detections
+
+except ImportError:
+    # Fallback when Streamlit adds the app folder to sys.path.
+    from inference import load_model, predict
+    from detection_utils import summarize_detections
 
 
 # ==================================================
-# 1. PROJECT PATHS
+# 2. PROJECT PATHS
 # ==================================================
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,7 +33,7 @@ FIGURES_DIR = ROOT / "report" / "figures"
 
 
 # ==================================================
-# 2. PAGE CONFIGURATION
+# 3. PAGE CONFIGURATION
 # ==================================================
 
 st.set_page_config(
@@ -36,7 +44,7 @@ st.set_page_config(
 
 
 # ==================================================
-# 3. SESSION STATE
+# 4. SESSION STATE
 # ==================================================
 
 # Keep detection results when navigating between pages.
@@ -58,7 +66,7 @@ if "detection_completed" not in st.session_state:
 
 
 # ==================================================
-# 4. CUSTOM CSS
+# 5. CUSTOM CSS
 # ==================================================
 
 st.markdown("""
@@ -94,7 +102,7 @@ div.stButton > button {
 
 
 # ==================================================
-# 5. SIDEBAR
+# 6. SIDEBAR
 # ==================================================
 
 st.sidebar.title("🔥 Fire Detection")
@@ -105,6 +113,8 @@ st.sidebar.subheader("Project Information")
 
 st.sidebar.write("Deep Learning Project")
 st.sidebar.write("Fire & Smoke Detection")
+st.sidebar.write("Model: YOLOv8")
+st.sidebar.write("Dataset: D-Fire")
 
 st.sidebar.markdown("---")
 
@@ -115,7 +125,7 @@ st.sidebar.info(
 
 
 # ==================================================
-# 6. MAIN HEADER
+# 7. MAIN HEADER
 # ==================================================
 
 st.markdown(
@@ -136,22 +146,21 @@ st.divider()
 
 
 # ==================================================
-# 7. NAVIGATION
+# 8. NAVIGATION
 # ==================================================
-
-st.sidebar.subheader("Navigation")
 
 page = st.sidebar.radio(
     "Choose a function:",
     [
         "Fire & Smoke Detection",
-        "Dataset Validation"
-    ]
+        "Dataset Validation",
+        "Model Performance",
+        "Model Evaluation"
+    ],
+    key="main_navigation"
 )
-
-
 # ==================================================
-# 8. FIRE & SMOKE DETECTION
+# 9. FIRE & SMOKE DETECTION
 # ==================================================
 
 if page == "Fire & Smoke Detection":
@@ -189,6 +198,7 @@ if page == "Fire & Smoke Detection":
         col1, col2 = st.columns(2)
 
         with col1:
+
             st.subheader("Original Image")
 
             st.image(
@@ -198,18 +208,23 @@ if page == "Fire & Smoke Detection":
             )
 
         with col2:
+
             st.subheader("Detection Result")
 
             if st.button("🔥 Detect Fire & Smoke"):
 
                 try:
+
                     with st.spinner(
                         "Loading model and detecting..."
                     ):
 
+                        # Load the selected model.
                         model = load_model()
 
-                        result = predict(
+                        # Member 6 contract:
+                        # predict returns (annotated_image, detections).
+                        annotated_image, detections = predict(
                             model,
                             st.session_state.original_image,
                             conf=0.25,
@@ -217,17 +232,12 @@ if page == "Fire & Smoke Detection":
                         )
 
                         # Save results in session state.
-                        st.session_state.annotated_image = (
-                            result.plot()[..., ::-1]
-                        )
-
-                        st.session_state.detections = (
-                            extract_detections(result)
-                        )
-
+                        st.session_state.annotated_image = annotated_image
+                        st.session_state.detections = detections
                         st.session_state.detection_completed = True
 
                 except Exception as error:
+
                     st.error(f"Detection error: {error}")
 
             # Display saved detection result.
@@ -239,7 +249,7 @@ if page == "Fire & Smoke Detection":
                     use_container_width=True
                 )
 
-        # Display saved detection information.
+        # Display detection information.
         if st.session_state.detection_completed:
 
             st.divider()
@@ -248,35 +258,43 @@ if page == "Fire & Smoke Detection":
 
             detections = st.session_state.detections
 
+            summary = summarize_detections(detections)
+
+            col1, col2, col3 = st.columns(3)
+
+            col1.metric(
+                "Detected Objects",
+                len(detections)
+            )
+
+            col2.metric(
+                "Detected Classes",
+                ", ".join(summary["counts"].keys()) or "None"
+            )
+
+            col3.metric(
+                "Detection Status",
+                summary["status"]
+            )
+
             if detections:
-
-                summary = get_detection_summary(detections)
-
-                col1, col2, col3 = st.columns(3)
-
-                col1.metric(
-                    "Detected Objects",
-                    summary["total"]
-                )
-
-                col2.metric(
-                    "Detected Classes",
-                    ", ".join(summary["classes"])
-                )
-
-                col3.metric(
-                    "Highest Confidence",
-                    f'{summary["highest_confidence"]:.2f}%'
-                )
 
                 st.subheader("Detection Details")
 
+                detections_df = pd.DataFrame(detections)
+
+                # Convert confidence from decimal to percentage.
+                detections_df["confidence"] = (
+                    detections_df["confidence"] * 100
+                ).round(2).astype(str) + "%"
+
                 st.dataframe(
-                    pd.DataFrame(detections),
+                    detections_df,
                     use_container_width=True
                 )
 
             else:
+
                 st.info(
                     "No fire or smoke objects detected."
                 )
@@ -293,13 +311,14 @@ if page == "Fire & Smoke Detection":
             st.rerun()
 
     else:
+
         st.info(
             "Please upload an image to start detection."
         )
 
 
 # ==================================================
-# 9. DATASET VALIDATION
+# 10. DATASET VALIDATION
 # ==================================================
 
 elif page == "Dataset Validation":
@@ -333,6 +352,7 @@ elif page == "Dataset Validation":
         else:
 
             try:
+
                 with st.spinner(
                     "Validating dataset... Please wait."
                 ):
@@ -357,12 +377,14 @@ elif page == "Dataset Validation":
                     st.subheader("Validation Report")
 
                     if process.stdout:
+
                         st.code(
                             process.stdout,
                             language="text"
                         )
 
                     if process.stderr:
+
                         st.warning(
                             "Additional messages:"
                         )
@@ -372,7 +394,9 @@ elif page == "Dataset Validation":
                             language="text"
                         )
 
+                    # ----------------------------------
                     # DISPLAY CSV REPORTS
+                    # ----------------------------------
 
                     st.divider()
 
@@ -390,22 +414,25 @@ elif page == "Dataset Validation":
 
                         st.write("Validation Issues")
 
-                        issues_df = pd.read_csv(
-                            issues_file
-                        )
+                        issues_df = pd.read_csv(issues_file)
 
                         st.dataframe(
                             issues_df,
                             use_container_width=True
                         )
 
-                        with open(issues_file, "rb") as file:
-                            st.download_button(
-                                "Download Validation Issues",
-                                data=file,
-                                file_name="validation_issues.csv",
-                                mime="text/csv"
-                            )
+                        st.download_button(
+                            "Download Validation Issues",
+                            data=issues_file.read_bytes(),
+                            file_name="validation_issues.csv",
+                            mime="text/csv"
+                        )
+
+                    else:
+
+                        st.info(
+                            "Validation issues report was not found."
+                        )
 
                     if duplicates_file.exists():
 
@@ -420,15 +447,22 @@ elif page == "Dataset Validation":
                             use_container_width=True
                         )
 
-                        with open(duplicates_file, "rb") as file:
-                            st.download_button(
-                                "Download Duplicate Report",
-                                data=file,
-                                file_name="duplicate_images.csv",
-                                mime="text/csv"
-                            )
+                        st.download_button(
+                            "Download Duplicate Report",
+                            data=duplicates_file.read_bytes(),
+                            file_name="duplicate_images.csv",
+                            mime="text/csv"
+                        )
 
+                    else:
+
+                        st.info(
+                            "Duplicate images report was not found."
+                        )
+
+                    # ----------------------------------
                     # DISPLAY GENERATED FIGURES
+                    # ----------------------------------
 
                     st.divider()
 
@@ -442,6 +476,7 @@ elif page == "Dataset Validation":
                         )
 
                         if figure.exists():
+
                             st.image(
                                 str(figure),
                                 caption=f"Class {cls} Samples",
@@ -449,31 +484,306 @@ elif page == "Dataset Validation":
                             )
 
                 else:
+
                     st.error(
                         "Dataset validation failed."
                     )
 
-                    st.code(
-                        process.stderr,
-                        language="text"
-                    )
+                    if process.stderr:
+
+                        st.code(
+                            process.stderr,
+                            language="text"
+                        )
 
                     if process.stdout:
+
                         st.text(process.stdout)
 
             except subprocess.TimeoutExpired:
+
                 st.error(
                     "Dataset validation took too long."
                 )
 
             except Exception as error:
+
                 st.error(
                     f"Validation error: {error}"
                 )
 
 
 # ==================================================
-# 10. FOOTER
+# 11. MODEL PERFORMANCE
+# ==================================================
+
+elif page == "Model Performance":
+
+    st.header("📊 Model Performance")
+    st.write("Training and validation performance over 50 epochs.")
+
+    import pandas as pd
+
+    results_path = FIGURES_DIR / "results.csv"
+
+    if not results_path.exists():
+        st.error("results.csv was not found.")
+        st.stop()
+
+    results = pd.read_csv(results_path)
+
+    # Best metrics
+    best_map50 = results.loc[
+        results["metrics/mAP50(B)"].idxmax()
+    ]
+
+    best_map5095 = results.loc[
+        results["metrics/mAP50-95(B)"].idxmax()
+    ]
+
+    st.subheader("Best Training Results")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.metric(
+            "Best mAP@50",
+            f"{best_map50['metrics/mAP50(B)'] * 100:.2f}%",
+            f"Epoch {int(best_map50['epoch'])}"
+        )
+
+    with col2:
+        st.metric(
+            "Best mAP@50-95",
+            f"{best_map5095['metrics/mAP50-95(B)'] * 100:.2f}%",
+            f"Epoch {int(best_map5095['epoch'])}"
+        )
+
+    # Metrics at best mAP50 epoch
+    st.subheader("Metrics at Best mAP@50 Epoch")
+
+    c1, c2, c3 = st.columns(3)
+
+    c1.metric(
+        "Precision",
+        f"{best_map50['metrics/precision(B)'] * 100:.2f}%"
+    )
+
+    c2.metric(
+        "Recall",
+        f"{best_map50['metrics/recall(B)'] * 100:.2f}%"
+    )
+
+    c3.metric(
+        "mAP@50",
+        f"{best_map50['metrics/mAP50(B)'] * 100:.2f}%"
+    )
+
+    st.divider()
+
+    # Training curves
+    st.subheader("Performance Metrics Over Epochs")
+
+    metric_columns = {
+        "Precision": "metrics/precision(B)",
+        "Recall": "metrics/recall(B)",
+        "mAP@50": "metrics/mAP50(B)",
+        "mAP@50-95": "metrics/mAP50-95(B)"
+    }
+
+    metric_data = results.set_index("epoch")[
+        list(metric_columns.values())
+    ].rename(columns={
+        value: key for key, value in metric_columns.items()
+    })
+
+    st.line_chart(metric_data)
+
+    # Loss curves
+    st.subheader("Training and Validation Loss")
+
+    loss_columns = {
+        "Train Box Loss": "train/box_loss",
+        "Validation Box Loss": "val/box_loss",
+        "Train Classification Loss": "train/cls_loss",
+        "Validation Classification Loss": "val/cls_loss",
+        "Train DFL Loss": "train/dfl_loss",
+        "Validation DFL Loss": "val/dfl_loss"
+    }
+
+    loss_data = results.set_index("epoch")[
+        list(loss_columns.values())
+    ].rename(columns={
+        value: key for key, value in loss_columns.items()
+    })
+
+    st.line_chart(loss_data)
+
+    st.divider()
+
+    # Existing evaluation figures
+    st.subheader("Training and Evaluation Figures")
+
+    figures = [
+        ("mAP Results", "map_results.png"),
+        ("Precision and Recall", "precision_recall.png"),
+        ("Box Loss", "box_loss.png")
+    ]
+
+    for title, filename in figures:
+        image_path = FIGURES_DIR / filename
+
+        if image_path.exists():
+            st.markdown(f"### {title}")
+            st.image(str(image_path), use_container_width=True)
+        else:
+            st.warning(f"{filename} was not found.")
+
+    # Full results table
+    with st.expander("View Complete Training Results"):
+        st.dataframe(results, use_container_width=True)
+
+    st.success("Model performance information loaded successfully.")
+
+elif page == "Model Evaluation":
+
+    st.title("Model Evaluation")
+    st.write("Comparison of Baseline and YOLOv8s using test dataset.")
+
+    baseline_dir = FIGURES_DIR / "task5_evaluation" / "baseline_best"
+    yolov8s_dir = FIGURES_DIR / "task5_evaluation" / "exp_yolov8s_best"
+
+    baseline_csv = baseline_dir / "test_metrics.csv"
+    yolov8s_csv = yolov8s_dir / "test_metrics.csv"
+
+    if baseline_csv.exists() and yolov8s_csv.exists():
+
+        baseline_df = pd.read_csv(baseline_csv)
+        yolov8s_df = pd.read_csv(yolov8s_csv)
+
+        # Overall test metrics
+        baseline_all = baseline_df[
+            baseline_df["class"].str.lower() == "all"
+        ].iloc[0]
+
+        yolov8s_all = yolov8s_df[
+            yolov8s_df["class"].str.lower() == "all"
+        ].iloc[0]
+
+        st.subheader("Overall Test Results")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            st.markdown("### Baseline")
+            st.metric("Precision", f"{baseline_all['precision']:.2f}%")
+            st.metric("Recall", f"{baseline_all['recall']:.2f}%")
+
+        with col2:
+            st.markdown("### YOLOv8s")
+            st.metric(
+                "Precision",
+                f"{yolov8s_all['precision']:.2f}%",
+                f"{yolov8s_all['precision'] - baseline_all['precision']:+.2f}%"
+            )
+            st.metric(
+                "Recall",
+                f"{yolov8s_all['recall']:.2f}%",
+                f"{yolov8s_all['recall'] - baseline_all['recall']:+.2f}%"
+            )
+
+        col3, col4 = st.columns(2)
+
+        with col3:
+            st.metric("Baseline mAP50", f"{baseline_all['mAP50']:.2f}%")
+            st.metric("Baseline mAP50-95", f"{baseline_all['mAP50-95']:.2f}%")
+
+        with col4:
+            st.metric(
+                "YOLOv8s mAP50",
+                f"{yolov8s_all['mAP50']:.2f}%",
+                f"{yolov8s_all['mAP50'] - baseline_all['mAP50']:+.2f}%"
+            )
+            st.metric(
+                "YOLOv8s mAP50-95",
+                f"{yolov8s_all['mAP50-95']:.2f}%",
+                f"{yolov8s_all['mAP50-95'] - baseline_all['mAP50-95']:+.2f}%"
+            )
+
+        # Class-wise comparison
+        st.divider()
+        st.subheader("Class-wise Test Results")
+
+        comparison = baseline_df.merge(
+            yolov8s_df,
+            on="class",
+            suffixes=("_baseline", "_yolov8s")
+        )
+
+        st.dataframe(comparison, use_container_width=True)
+
+        # Model selection for detailed evaluation
+        st.divider()
+        st.subheader("Detailed Evaluation")
+
+        selected_model = st.selectbox(
+            "Select Model",
+            ["Baseline", "YOLOv8s"]
+        )
+
+        selected_dir = (
+            baseline_dir if selected_model == "Baseline"
+            else yolov8s_dir
+        )
+
+        selected_df = (
+            baseline_df if selected_model == "Baseline"
+            else yolov8s_df
+        )
+
+        st.write(f"### {selected_model} - Class Metrics")
+        st.dataframe(selected_df, use_container_width=True)
+
+        # Evaluation curves
+        st.subheader("Evaluation Curves")
+
+        curve_files = [
+            ("BoxPR_curve.png", "Precision-Recall Curve"),
+            ("BoxF1_curve.png", "F1 Curve"),
+            ("BoxP_curve.png", "Precision Curve"),
+            ("BoxR_curve.png", "Recall Curve")
+        ]
+
+        for filename, caption in curve_files:
+            image_path = selected_dir / filename
+
+            if image_path.exists():
+                st.image(str(image_path), caption=caption, use_container_width=True)
+
+        # Confusion matrices
+        st.subheader("Confusion Matrices")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            cm_path = selected_dir / "confusion_matrix.png"
+            if cm_path.exists():
+                st.image(str(cm_path), caption="Confusion Matrix")
+
+        with col2:
+            cm_norm_path = selected_dir / "confusion_matrix_normalized.png"
+            if cm_norm_path.exists():
+                st.image(
+                    str(cm_norm_path),
+                    caption="Normalized Confusion Matrix"
+                )
+
+    else:
+        st.error("Test metrics files were not found. Check the evaluation folders.")
+
+
+# ==================================================
+# 11. FOOTER
 # ==================================================
 
 st.divider()
