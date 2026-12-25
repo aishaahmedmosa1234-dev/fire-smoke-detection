@@ -1,18 +1,4 @@
-"""
-preprocessing.py
-Create a clean copy of the D-Fire dataset in datasets/clean/.
 
-What it does:
-  - copies images and labels for train, val and test (the original data is never modified)
-  - clips boxes that slightly cross the image border back into [0, 1]
-  - drops label lines that are malformed, have an unknown class id,
-    or describe an empty box (a side smaller than MIN_SIDE)
-  - optionally skips images listed in data/excluded_images.txt (one name per line)
-  - prints a summary and writes every change to report/figures/preprocessing_changes.csv
-
-Run from the project root:
-    python scripts/preprocessing.py
-"""
 
 import csv
 import shutil
@@ -23,6 +9,7 @@ from tqdm import tqdm
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "data" / "data.yaml"
+SRC_DIR = ROOT / "datasets" / "data"        # original D-Fire data
 OUT_DIR = ROOT / "datasets" / "clean"
 EXCLUDE_FILE = ROOT / "data" / "excluded_images.txt"
 LOG_FILE = ROOT / "report" / "figures" / "preprocessing_changes.csv"
@@ -34,11 +21,14 @@ EPS = 1e-6        # tolerance used to decide whether a line was changed
 
 
 def load_config():
+    """Read the valid class ids from data.yaml.
+    The source folder is fixed (SRC_DIR) because data.yaml now points to the
+    clean and augmented data, which are the output of this script."""
     with open(CONFIG) as f:
         cfg = yaml.safe_load(f)
     names = cfg["names"]
     valid_classes = set(names.keys()) if isinstance(names, dict) else set(range(len(names)))
-    return ROOT / cfg["path"], valid_classes
+    return SRC_DIR, valid_classes
 
 
 def load_excluded():
