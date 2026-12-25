@@ -157,7 +157,7 @@ page = st.sidebar.radio(
         "Model Performance",
         "Model Evaluation"
     ],
-    key="main_navigation"
+   key="fire_smoke_page_selector"
 )
 # ==================================================
 # 9. FIRE & SMOKE DETECTION
