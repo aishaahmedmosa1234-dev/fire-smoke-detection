@@ -1,191 +1,330 @@
 # AI-Based Fire and Smoke Detection System
 
-An AI-powered system that uses deep learning and computer vision to detect fire and smoke in images. It identifies fire and smoke, highlights their locations, and provides detection results to help improve early warning and safety.
+A deep learning system that detects **fire** and **smoke** in images. It draws a bounding box around each detection and reports the class and the confidence score. The project covers the full pipeline: dataset analysis, data preparation, model training, model improvement, evaluation, inference code and a Streamlit web interface.
 
-**Model:** YOLOv8 | **Dataset:** D-Fire | **Interface:** Streamlit
+**Model:** YOLOv8 (Ultralytics) | **Dataset:** D-Fire | **Interface:** Streamlit
+
+## Results at a glance
+
+Both models were evaluated on the clean test set (4,306 images, 5,189 objects).
+
+| Model | Precision | Recall | mAP@50 | mAP@50-95 |
+|---|---:|---:|---:|---:|
+| YOLOv8n (baseline) | 75.65% | 69.08% | 75.29% | 43.18% |
+| **YOLOv8s (selected)** | 75.91% | 71.39% | 76.46% | 43.78% |
+
+YOLOv8s was selected as the final model because its higher recall means fewer missed detections, which is critical in fire alarm systems, at the cost of more false alarms (see [Evaluation](#evaluation)). Fire is harder to detect than smoke for both models.
 
 ## Team
 
-| # | Name | GitHub | Responsibility |
+| # | Name | Responsibility | Main files |
 |---|---|---|---|
-| 1 | | | Data Analysis and Quality Checking |
-| 2 | | | Data Preprocessing and Augmentation |
-| 3 | | | Baseline Model Training |
-| 4 | | | Model Improvement and Experiments |
-| 5 | | | Model Evaluation and Testing |
-| 6 | | | Model Inference and Fire/Smoke Detection |
-| 7 | | | User Interface and Project Integration |
+| 1 | Aisha Ahmed Saad | Data analysis and quality checking | `scripts/dataset_analysis.py`, `scripts/dataset_validation.py`, `scripts/create_subset.py` |
+| 2 | Yara Ibrahim Bikhatro | Data preprocessing and augmentation | `scripts/preprocessing.py`, `scripts/augmentation.py`, `data/data.yaml` |
+| 3 | Eman Abdullah Mohamed | Baseline model training | `scripts/train_model.py` |
+| 4 | Sohaila Reda Mofreh | Model improvement and experiments | `scripts/model_optimization.py` |
+| 5 | Rahma Gaber Abbas | Model evaluation and testing | `scripts/model_evaluation.py`, `scripts/robustness_testing.py`, `scripts/error_analysis.py` |
+| 6 | Bassant Mohamed Adel | Inference and detection | `app/inference.py`, `app/detection_utils.py` |
+| 7 | Amira Mahmoud El-Sayed | User interface and integration | `app/app.py` |
+
+Team conventions (paths, file names, function contracts and Git rules) are in `CONTRACTS.md`.
+
+## Project structure
+
+```text
+fire-smoke-detection/
+├── app/
+│   ├── app.py                 Streamlit interface
+│   ├── inference.py           load_model() and predict()
+│   └── detection_utils.py     helpers for detections
+├── data/
+│   ├── data.yaml              dataset configuration (clean + augmented train data)
+│   ├── data_colab.yaml        copy of data.yaml used by the baseline training run
+│   └── data_subset.yaml       25% subset for quick experiments
+├── models/
+│   ├── baseline_best.pt       YOLOv8n weights
+│   └── exp_yolov8s_best.pt    YOLOv8s weights
+├── report/
+│   ├── task1_dataset_analysis.md
+│   ├── task4_model_improvement.md
+│   ├── task5_model_evaluation.md
+│   └── figures/               plots, curves, CSV files
+├── scripts/                   analysis, preparation, training, evaluation
+├── args.yaml                  training arguments of the baseline run
+├── packages.txt               system package installed by the dev container (libgl1)
+├── requirements.txt
+└── CONTRACTS.md
+```
+
+The `datasets/` folder is created locally and is **not** stored on GitHub (it is listed in `.gitignore`).
 
 ## Installation
 
-### Requirements
-
-- Python 3.13.5 (tested development environment).
-- pip
-- Git
-
-### Clone the Repository
+Requirements: Python 3.11 (the version configured in the dev container), pip and Git.
 
 ```bash
-git clone https://github.com/aishaahmedmosa1234-dev/fire-smoke-detection.git
+git clone https://github.com/fire-smoke-team/fire-smoke-detection.git
 cd fire-smoke-detection
-```
-
-### Create and Activate a Virtual Environment
-
-```bash
 python -m venv venv
 ```
 
-On Windows:
+Activate the environment:
 
 ```bash
+# Windows
 venv\Scripts\activate
+
+# Linux / macOS
+source venv/bin/activate
 ```
 
-### Install Dependencies
+Install the dependencies:
 
 ```bash
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-Make sure `(venv)` appears at the beginning of the terminal line.
+`(venv)` must appear at the beginning of the terminal line. Run every command in this document **from the project root**, because the paths are relative.
 
 ## Dataset (D-Fire)
 
-The project uses the D-Fire dataset, containing images of fire and smoke.
+D-Fire contains **21,527 images** with YOLO-format labels for two classes: `0 = smoke` and `1 = fire`. Use the version that is already split into train, validation and test sets.
 
-1. Download the prepared dataset from the official D-Fire repository or the project Google Drive folder.
-2. Extract the dataset into the project root directory.
-3. The expected dataset structure is:
+| Split | Images |
+|---|---:|
+| train | 14,122 |
+| val | 3,099 |
+| test | 4,306 |
+
+1. Download the dataset from the [official D-Fire page](https://github.com/gaiasd/DFireDataset) or from the [project Google Drive folder](https://drive.google.com/drive/folders/1FAVbemyxHqHJCo8Fuaz2kE_DRz8JiCLp?usp=sharing).
+2. Extract it so that the structure is exactly:
 
 ```text
 datasets/
-├── clean/
-│   ├── train/
-│   │   ├── images/
-│   │   └── labels/
-│   ├── val/
-│   │   ├── images/
-│   │   └── labels/
-│   └── test/
-│       ├── images/
-│       └── labels/
-└── augmented/
-    └── train/
-        ├── images/
-        └── labels/
+└── data/
+    ├── train/{images,labels}
+    ├── val/{images,labels}
+    └── test/{images,labels}
 ```
 
-4. The dataset configuration is defined in `data/data.yaml`.
-5. The dataset is excluded from GitHub using `.gitignore` because of its large size.
-
-To check the dataset files on Windows PowerShell:
+3. Check that the files are complete. Both numbers must be **21527** (PowerShell):
 
 ```powershell
-(Get-ChildItem datasets -Recurse -Include *.jpg,*.jpeg,*.png).Count
-(Get-ChildItem datasets -Recurse -Include *.txt).Count
+(Get-ChildItem datasets/data -Recurse -Include *.jpg,*.jpeg,*.png).Count
+(Get-ChildItem datasets/data -Recurse -Include *.txt).Count
 ```
 
-The expected counts depend on the dataset version and preprocessing stage.
+### What the analysis found (Task 1)
 
-## Baseline Model Training
+The full analysis is in `report/task1_dataset_analysis.md`. The main points:
 
-The baseline model was trained using **YOLOv8n** with pretrained weights.
+- 45.7% of the images contain neither fire nor smoke (empty label files). They are valid negative examples and are kept in training.
+- At box level the classes are balanced (14,692 fire and 11,865 smoke boxes), but **fire-only images are about 5 times rarer than smoke-only images**.
+- Fire boxes are very small: the median fire box covers about 0.5% of the image, and 64% of them cover less than 1%.
+- There are no corrupted images and no exact duplicate images. 347 label lines in 294 files have problems: 321 boxes slightly cross the image border and 26 lines have invalid coordinates.
 
-### Training Configuration
+## Data preparation
+
+Run these two steps once, in this order. The original data is never modified.
+
+### 1. Clean copy: `scripts/preprocessing.py`
+
+```bash
+python scripts/preprocessing.py
+```
+
+Reads `datasets/data` and writes `datasets/clean` (about 3 GB, 3 to 5 minutes). It:
+
+- clips boxes that cross the image border back into the image (379 boxes);
+- drops label lines that are malformed, have an unknown class, or describe an empty box (18 boxes of size zero);
+- writes every change to `report/figures/preprocessing_changes.csv`;
+- checks that every split has the same number of images and labels.
+
+If `data/excluded_images.txt` exists (one image name per line), those images are skipped. No such file is needed for D-Fire, because no corrupted or duplicate image was found.
+
+### 2. Augmented training images: `scripts/augmentation.py`
+
+```bash
+python scripts/augmentation.py
+```
+
+Reads `datasets/clean/train` and writes `datasets/augmented/train` (one extra copy for each training image that contains fire, 3,828 images, about 1 minute).
+
+- **Transforms:** horizontal flip, brightness and contrast change, light blur. There is no crop, zoom or rotation, so the small fire boxes are never cut. Bounding boxes are transformed together with the image.
+- **Why only fire images:** fire is the weak class (see the analysis above).
+- **Train only:** the validation and test sets are never augmented.
+
+### Dataset configuration: `data/data.yaml`
+
+```yaml
+path: datasets
+
+train:
+  - clean/train/images
+  - augmented/train/images
+
+val: clean/val/images
+test: clean/test/images
+
+nc: 2
+names:
+  0: smoke
+  1: fire
+```
+
+The training set is therefore 14,122 clean images plus 3,828 augmented images (17,950 in total). `preprocessing.py` and `augmentation.py` read the class ids and names from this file.
+
+### Optional: 25% subset for quick experiments
+
+```bash
+python scripts/create_subset.py
+```
+
+Creates `datasets/subset` (stratified, seed 42, 25% of train and val) and `data/data_subset.yaml`. The test set in that file is the original test set (`datasets/data/test`).
+
+## Training
+
+### Baseline: YOLOv8n
 
 | Parameter | Value |
 |---|---|
-| Model | YOLOv8n |
+| Model | YOLOv8n (pretrained, `yolov8n.pt`) |
 | Epochs | 50 |
-| Batch Size | 8 |
-| Image Size | 640 |
+| Batch size | 8 |
+| Image size | 640 |
 | Patience | 15 |
 | Workers | 2 |
-| Save Period | 5 |
-| Pretrained Weights | True |
+| Save period | 5 |
 
-Training started on **Google Colab** and was continued on **Kaggle** using a saved checkpoint until reaching 50 epochs.
-
-### Training Deliverables
-
-The baseline training files include:
-
-- `scripts/train_model.py` - Training script.
-- `models/baseline_best.pt` - Best trained model weights.
-- `args.yaml` - Training configuration.
-- `report/figures/results.csv` - Training metrics.
-- `report/figures/` - Training plots and result figures.
-
-### Test Evaluation
-
-The trained baseline model was evaluated on the independent test dataset containing **4,306 images**.
-
-#### Overall Results
-
-| Metric | Result |
-|---|---:|
-| Precision | 75.65% |
-| Recall | 69.08% |
-| mAP@50 | 75.29% |
-| mAP@50-95 | 43.18% |
-
-#### Per-Class Results
-
-| Class | Precision | Recall | mAP@50 | mAP@50-95 |
-|---|---:|---:|---:|---:|
-| Smoke | 81.2% | 75.3% | 81.2% | 49.7% |
-| Fire | 70.1% | 62.8% | 69.4% | 36.6% |
-
-The model achieved better detection results for smoke than fire on the test dataset.
-
-## Large Files (Google Drive)
-
-The dataset, model weights, and training results are stored in Google Drive:
-
-[Google Drive Project Files](https://drive.google.com/drive/folders/1FAVbemyxHqHJCo8Fuaz2kE_DRz8JiCLp?usp=sharing)
-
-## Project Structure
-
-```text
-fire-smoke-detection/
-├── app/
-├── data/
-│   ├── data.yaml
-│   └── data_colab.yaml
-├── models/
-│   └── baseline_best.pt
-├── notebooks/
-├── report/
-│   └── figures/
-│       ├── results.csv
-│       ├── box_loss.png
-│       ├── precision_recall.png
-│       └── map_results.png
-├── scripts/
-│   ├── augmentation.py
-│   ├── preprocessing.py
-│   ├── resize_dataset.py
-│   └── train_model.py
-├── slides/
-├── args.yaml
-├── README.md
-├── requirements.txt
-└── .gitignore
+```bash
+python scripts/train_model.py --train
 ```
 
-For project paths, file names, function interfaces, and Git rules, refer to `CONTRACTS.md` if available.
+Training started on Google Colab and was continued on Kaggle from a saved checkpoint until it reached 50 epochs. Weights: `models/baseline_best.pt`. Training arguments: `args.yaml`. Training metrics: `report/figures/results.csv`.
 
-## Running the Application
+### Experiment: YOLOv8s
 
-Application instructions will be added after the user interface integration is completed.
+Same data and settings as the baseline, with one change: the model size (YOLOv8n to YOLOv8s).
 
-## Dataset Source
+```bash
+python scripts/model_optimization.py --train
+python scripts/model_optimization.py --resume path/to/last.pt    # resume an interrupted run
+```
 
-D-Fire Dataset by Gaia.
+Training ran on Colab (Tesla T4). The Colab session disconnected around epoch 41 and training was resumed from `last.pt`. It stopped early at epoch 46, because validation performance did not improve for 15 consecutive epochs. Weights: `models/exp_yolov8s_best.pt`. Details: `report/task4_model_improvement.md`.
 
-Official repository:
+## Evaluation
 
-https://github.com/gaiasd/DFireDataset
+The full report is `report/task5_model_evaluation.md`.
+
+```bash
+python scripts/model_evaluation.py --weights models/baseline_best.pt
+python scripts/model_evaluation.py --weights models/exp_yolov8s_best.pt
+```
+
+Settings: test split, image size 640, batch size 8, confidence 0.001, NMS IoU 0.7, CPU. The Task 4 report lists slightly different YOLOv8s test values from its own evaluation run; this README uses the Task 5 evaluation.
+
+### Per-class results on the test set
+
+| Class | Model | Precision | Recall | mAP@50 | mAP@50-95 |
+|---|---|---:|---:|---:|---:|
+| Smoke | YOLOv8n | 81.19% | 75.34% | 81.21% | 49.73% |
+| Smoke | YOLOv8s | 81.56% | 77.33% | 81.96% | 50.29% |
+| Fire | YOLOv8n | 70.11% | 62.82% | 69.38% | 36.62% |
+| Fire | YOLOv8s | 70.27% | 65.46% | 70.97% | 37.27% |
+
+### Robustness
+
+Three transformations were applied to copies of the test images (4,306 images each, original labels preserved):
+
+- **Low lighting:** brightness reduced (alpha = 0.55).
+- **Blur:** Gaussian blur (kernel 5 x 5, sigma = 1.2).
+- **Fog:** synthetic white haze overlay (strength = 0.30), simulated by image blending.
+
+```bash
+python scripts/augmentation_on_test_dataset.py     # creates datasets/robustness
+python scripts/robustness_testing.py
+python scripts/error_analysis.py
+python scripts/visualize_task5_results.py
+```
+
+| Model | Condition | Recall | mAP@50 |
+|---|---|---:|---:|
+| YOLOv8n | Low lighting | 67.59% | 74.76% |
+| YOLOv8n | Blur | 67.72% | 75.00% |
+| YOLOv8n | Fog | 68.13% | 74.24% |
+| YOLOv8s | Low lighting | 70.69% | 76.06% |
+| YOLOv8s | Blur | 70.68% | 76.05% |
+| YOLOv8s | Fog | 69.50% | 75.60% |
+
+### Errors (confidence 0.25, IoU 0.5, original test set)
+
+| Model | False positives | False negatives |
+|---|---:|---:|
+| YOLOv8n | 1,372 | 1,480 |
+| YOLOv8s | 1,490 | 1,359 |
+
+YOLOv8s misses fewer objects but raises more false alarms. This trade-off should be considered before deployment.
+
+![mAP@50 comparison](report/figures/task5_final/map50_comparison.png)
+
+## Inference
+
+`app/inference.py` provides the functions used by the interface:
+
+```python
+load_model(weights_path=None)                        # -> model
+predict(model, image, conf=0.25, iou=0.45)           # -> (annotated_image, detections)
+# image: PIL.Image or numpy RGB array
+# detections: [{"class": "fire", "confidence": 0.87, "box": [x1, y1, x2, y2]}, ...]
+```
+
+Command line usage:
+
+```bash
+python app/inference.py --source path/to/image_or_folder --save
+python app/inference.py --source image.jpg --weights models/exp_yolov8s_best.pt
+```
+
+With `--save`, annotated images are written to `report/figures/inference_samples/`.
+
+**Which weights are used.** When no weights are given, the code looks for `models/best.pt` first and then `models/baseline_best.pt`. The repository currently contains only `baseline_best.pt` and `exp_yolov8s_best.pt`, so **by default the baseline (YOLOv8n) is loaded**. To use the selected model (YOLOv8s), pass `--weights models/exp_yolov8s_best.pt`, or copy it to `models/best.pt`.
+
+## Running the application
+
+```bash
+streamlit run app/app.py
+```
+
+The application has four pages:
+
+| Page | What it does |
+|---|---|
+| Fire & Smoke Detection | Upload a JPG or PNG image and press the detect button (confidence 0.25, IoU 0.45). Shows the original and the annotated image, the number of detected objects, the detected classes, the status and a table with the confidence of each detection. |
+| Dataset Validation | Runs `scripts/dataset_validation.py` from the page and shows its reports (with CSV download buttons) and sample images. Requires `datasets/data`. |
+| Model Performance | Metrics at the best mAP@50 epoch, training curves and the training figures of the baseline run (`report/figures/results.csv`). |
+| Model Evaluation | Test results of the baseline and YOLOv8s. Select one model to see its class metrics, evaluation curves and confusion matrices. |
+
+The detection page uses the weights chosen by `load_model()` (see [Inference](#inference)). The repository also contains a dev container configuration (`.devcontainer/`) that installs the requirements and starts the application on port 8501.
+
+## Reports
+
+| File | Content |
+|---|---|
+| `report/task1_dataset_analysis.md` | Dataset analysis and validation |
+| `report/task4_model_improvement.md` | YOLOv8n against YOLOv8s |
+| `report/task5_model_evaluation.md` | Evaluation, robustness and error analysis |
+| `report/figures/` | All plots, curves and CSV files |
+
+## Limitations
+
+- **Possible overlap between train and test.** Many images are frames from fixed surveillance cameras. Only exact duplicates were checked (none found), so near-identical frames may exist across splits. Test scores may therefore be higher than real-world performance, and the models were not tested on images from outside D-Fire.
+- **Fire is the weaker class** for both models. Fire boxes are very small and fire-only images are rare.
+- **The robustness tests are mild**, and the fog is simulated by image blending, so the results do not guarantee robustness under severe conditions or in real fog.
+- **Inference speed was not benchmarked** between YOLOv8n and YOLOv8s, because the evaluation ran on CPU.
+- Smoke has no sharp boundary, so smoke boxes are partly subjective.
+
+## Dataset source
+
+D-Fire dataset by Gaia, solutions on demand: <https://github.com/gaiasd/DFireDataset>. See the official page for the citation details.
