@@ -155,9 +155,10 @@ page = st.sidebar.radio(
         "Fire & Smoke Detection",
         "Dataset Validation",
         "Model Performance",
-        "Model Evaluation"
+        "Model Evaluation",
+        "Robustness Analysis"
     ],
-   key="fire_smoke_page_selector"
+    key="fire_smoke_page_selector"
 )
 # ==================================================
 # 9. FIRE & SMOKE DETECTION
@@ -780,6 +781,184 @@ elif page == "Model Evaluation":
 
     else:
         st.error("Test metrics files were not found. Check the evaluation folders.")
+
+# ==================================================
+# 12. ROBUSTNESS ANALYSIS
+# ==================================================
+
+elif page == "Robustness Analysis":
+
+    st.title("Robustness Analysis")
+
+    st.write(
+        "Evaluate model performance under challenging "
+        "conditions: Low Lighting, Blur, and Fog."
+    )
+
+    st.divider()
+
+    # CSV file paths
+    robustness_dir = (
+        FIGURES_DIR / "task5_robustness"
+    )
+
+    summary_csv = (
+        robustness_dir / "robustness_summary.csv"
+    )
+
+    class_csv = (
+        robustness_dir / "robustness_per_class.csv"
+    )
+
+    # Check files
+    if not summary_csv.exists() or not class_csv.exists():
+
+        st.error(
+            "Robustness CSV files were not found. "
+            "Please check report/figures/task5_robustness."
+        )
+
+    else:
+
+        try:
+
+            summary_df = pd.read_csv(summary_csv)
+            class_df = pd.read_csv(class_csv)
+
+            metrics = [
+                "Precision",
+                "Recall",
+                "mAP50",
+                "mAP50-95"
+            ]
+
+            # ======================================
+            # OVERALL ROBUSTNESS RESULTS
+            # ======================================
+
+            st.subheader("Overall Model Comparison")
+
+            st.dataframe(
+                summary_df,
+                use_container_width=True,
+                hide_index=True
+            )
+
+            st.divider()
+
+            # ======================================
+            # METRIC COMPARISON
+            # ======================================
+
+            st.subheader("Performance Comparison")
+
+            selected_metric = st.selectbox(
+                "Select Evaluation Metric",
+                metrics,
+                key="robustness_metric"
+            )
+
+            chart_data = summary_df.pivot(
+                index="Condition",
+                columns="Model",
+                values=selected_metric
+            )
+
+            st.bar_chart(chart_data)
+
+            st.caption(
+                f"Comparison of YOLOv8n and YOLOv8s "
+                f"using {selected_metric}."
+            )
+
+            st.divider()
+
+            # ======================================
+            # CLASS-WISE ROBUSTNESS
+            # ======================================
+
+            st.subheader("Class-wise Performance")
+
+            selected_class = st.selectbox(
+                "Select Detection Class",
+                ["smoke", "fire"],
+                key="robustness_class"
+            )
+
+            class_filtered = class_df[
+                class_df["Class"].str.lower()
+                == selected_class
+            ]
+
+            st.dataframe(
+                class_filtered,
+                use_container_width=True,
+                hide_index=True
+            )
+
+            st.divider()
+
+            # ======================================
+            # CLASS-WISE CHART
+            # ======================================
+
+            st.subheader(
+                f"{selected_class.title()} Performance Comparison"
+            )
+
+            selected_class_metric = st.selectbox(
+                "Select Class Metric",
+                metrics,
+                key="robustness_class_metric"
+            )
+
+            class_chart = class_filtered.pivot(
+                index="Condition",
+                columns="Model",
+                values=selected_class_metric
+            )
+
+            st.bar_chart(class_chart)
+
+            st.divider()
+
+            # ======================================
+            # DOWNLOAD REPORTS
+            # ======================================
+
+            st.subheader("Download Robustness Reports")
+
+            col1, col2 = st.columns(2)
+
+            with col1:
+
+                st.download_button(
+                    "Download Overall Results",
+                    data=summary_csv.read_bytes(),
+                    file_name="robustness_summary.csv",
+                    mime="text/csv",
+                    key="download_robustness_summary"
+                )
+
+            with col2:
+
+                st.download_button(
+                    "Download Class Results",
+                    data=class_csv.read_bytes(),
+                    file_name="robustness_per_class.csv",
+                    mime="text/csv",
+                    key="download_robustness_class"
+                )
+
+            st.success(
+                "Robustness analysis loaded successfully!"
+            )
+
+        except Exception as error:
+
+            st.error(
+                f"Error loading robustness analysis: {error}"
+            )
 
 
 # ==================================================
